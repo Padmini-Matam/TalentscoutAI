@@ -12,6 +12,11 @@ import streamlit as st
 import pandas as pd
 import json
 import time
+import warnings
+
+# Suppress annoying deprecation warnings from external libraries (HuggingFace, Streamlit)
+warnings.filterwarnings("ignore", category=FutureWarning)
+warnings.filterwarnings("ignore", message=".*use_container_width.*")
 
 # ── Page config (must be first Streamlit call) ────────────────────────────────
 st.set_page_config(
@@ -43,6 +48,7 @@ st.markdown("""
         border: 1px solid rgba(255, 255, 255, 0.05);
         box-shadow: 0 4px 6px rgba(0,0,0,0.2);
         transition: transform 0.2s ease;
+        color: #ffffff;
     }
     .metric-card:hover { transform: translateY(-2px); border: 1px solid rgba(255, 255, 255, 0.1); }
     
@@ -61,6 +67,7 @@ st.markdown("""
         max-width: 85%;
         font-size: 0.95rem;
         border: 1px solid rgba(255,255,255,0.05);
+        color: #ffffff;
     }
     .conversation-bubble-candidate {
         background: linear-gradient(135deg, #1a2e1a 0%, #122112 100%);
@@ -70,6 +77,7 @@ st.markdown("""
         max-width: 85%;
         font-size: 0.95rem;
         border: 1px solid rgba(255,255,255,0.05);
+        color: #ffffff;
     }
     
     /* Progress bars */
