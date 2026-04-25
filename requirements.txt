@@ -1,10 +1,12 @@
 streamlit==1.32.0
 openai==1.14.0
 anthropic==0.20.0
-sentence-transformers==2.6.1
-pandas==2.2.1
-numpy==1.26.4
-scikit-learn==1.4.2
 python-dotenv==1.0.1
 plotly==5.19.0
 groq==0.4.2
+pandas
+numpy
+scikit-learn
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+sentence-transformers
