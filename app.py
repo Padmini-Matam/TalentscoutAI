@@ -268,7 +268,6 @@ with st.sidebar:
     st.image("https://api.dicebear.com/7.x/bottts/svg?seed=talentscout&backgroundColor=1e1e2e", width=72)
     st.title("🎯 TalentScout AI")
     st.caption("AI-Powered Talent Scouting Agent")
-    st.markdown("[![GitHub Profile](https://img.shields.io/badge/GitHub-Padmini--Matam-181717?style=flat-square&logo=github)](https://github.com/Padmini-Matam?tab=repositories)")
     st.divider()
 
     # Navigation
