@@ -35,68 +35,184 @@ from agents.ranker import rank_candidates, build_shortlist_dataframe, build_expo
 # ── Custom CSS ────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-    /* Premium Dark Theme Adjustments */
-    .stApp { background-color: #0f1117; }
-    .main { padding: 1rem 2rem; }
-    
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
+    /* Base Font */
+    html, body, [class*="css"] {
+        font-family: 'Outfit', sans-serif !important;
+    }
+
+
+    /* Premium Dark Theme Adjustments & Animations */
+    .stApp { 
+        background-color: #0b0d14; 
+        background-image: 
+            radial-gradient(circle at 15% 50%, rgba(79, 172, 254, 0.05), transparent 25%),
+            radial-gradient(circle at 85% 30%, rgba(0, 242, 254, 0.05), transparent 25%);
+    }
+
+    /* Fade in animation for the main content */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .main { 
+        padding: 2rem 3rem; 
+        animation: fadeIn 0.8s ease-out;
+    }
+
+    /* Glassmorphism sidebar */
+    [data-testid="stSidebar"] {
+        background: rgba(18, 20, 30, 0.7) !important;
+        backdrop-filter: blur(12px);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
     /* Elegant metric cards */
-    .metric-card {
-        background: linear-gradient(145deg, #1e1e2e 0%, #171823 100%);
-        border-radius: 12px;
+    [data-testid="stMetric"] {
+        background: linear-gradient(145deg, rgba(30, 30, 46, 0.6) 0%, rgba(23, 24, 35, 0.8) 100%);
+        border-radius: 16px;
         padding: 1.5rem;
         text-align: center;
         border: 1px solid rgba(255, 255, 255, 0.05);
-        box-shadow: 0 4px 6px rgba(0,0,0,0.2);
-        transition: transform 0.2s ease;
-        color: #ffffff;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+        backdrop-filter: blur(8px);
+        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
     }
-    .metric-card:hover { transform: translateY(-2px); border: 1px solid rgba(255, 255, 255, 0.1); }
-    
-    .tier-badge {
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 4px 10px;
+    [data-testid="stMetric"]:hover { 
+        transform: translateY(-4px) scale(1.02); 
+        border: 1px solid rgba(79, 172, 254, 0.3);
+        box-shadow: 0 12px 40px rgba(79, 172, 254, 0.15);
+    }
+
+    [data-testid="stMetricValue"] {
+        font-weight: 700 !important;
+        background: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    /* Skill badges */
+    .skill-badge-req {
+        background: linear-gradient(135deg, #1e3a5f 0%, #2a5288 100%);
+        padding: 4px 12px;
         border-radius: 20px;
-        box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+        font-size: 0.85rem;
+        margin: 3px;
+        display: inline-block;
+        border: 1px solid rgba(79, 172, 254, 0.2);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
     }
+    .skill-badge-pref {
+        background: linear-gradient(135deg, #2a2a1e 0%, #3d3d2c 100%);
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        margin: 3px;
+        display: inline-block;
+        border: 1px solid rgba(255, 215, 0, 0.1);
+    }
+
+    /* Chat bubbles */
     .conversation-bubble-recruiter {
-        background: linear-gradient(135deg, #1e3a5f 0%, #162a45 100%);
-        border-radius: 16px 16px 16px 4px;
-        padding: 12px 16px;
-        margin: 8px 0;
+        background: linear-gradient(135deg, rgba(30, 58, 95, 0.8) 0%, rgba(22, 42, 69, 0.9) 100%);
+        backdrop-filter: blur(4px);
+        border-radius: 20px 20px 20px 4px;
+        padding: 16px 20px;
+        margin: 12px 0;
         max-width: 85%;
-        font-size: 0.95rem;
-        border: 1px solid rgba(255,255,255,0.05);
+        font-size: 1rem;
+        border: 1px solid rgba(79, 172, 254, 0.15);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         color: #ffffff;
+        line-height: 1.5;
     }
     .conversation-bubble-candidate {
-        background: linear-gradient(135deg, #1a2e1a 0%, #122112 100%);
-        border-radius: 16px 16px 4px 16px;
-        padding: 12px 16px;
-        margin: 8px 0 8px auto;
+        background: linear-gradient(135deg, rgba(26, 46, 26, 0.8) 0%, rgba(18, 33, 18, 0.9) 100%);
+        backdrop-filter: blur(4px);
+        border-radius: 20px 20px 4px 20px;
+        padding: 16px 20px;
+        margin: 12px 0 12px auto;
         max-width: 85%;
-        font-size: 0.95rem;
-        border: 1px solid rgba(255,255,255,0.05);
+        font-size: 1rem;
+        border: 1px solid rgba(0, 255, 128, 0.1);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         color: #ffffff;
+        line-height: 1.5;
     }
-    
-    /* Progress bars */
+
+    /* Progress bars with glow */
     .stProgress > div > div > div > div {
         background-image: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+        box-shadow: 0 0 10px rgba(79, 172, 254, 0.5);
     }
-    .stProgress > div > div { border-radius: 10px; background-color: #2a2b3d; }
-    
+    .stProgress > div > div { 
+        border-radius: 10px; 
+        background-color: #1e1e2e; 
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+    }
+
     /* Expanders */
     div[data-testid="stExpander"] { 
-        border: 1px solid rgba(255,255,255,0.08); 
-        border-radius: 12px; 
-        background: rgba(30, 30, 46, 0.5);
+        border: 1px solid rgba(255,255,255,0.05); 
+        border-radius: 16px; 
+        background: rgba(23, 24, 35, 0.6);
+        backdrop-filter: blur(10px);
+        transition: all 0.3s ease;
+        overflow: hidden;
     }
-    div[data-testid="stExpander"]:hover { border: 1px solid rgba(255,255,255,0.15); }
+    div[data-testid="stExpander"]:hover { 
+        border: 1px solid rgba(79, 172, 254, 0.2); 
+        background: rgba(30, 30, 46, 0.8);
+    }
     
     /* Buttons */
-    .stButton > button { border-radius: 8px; font-weight: 600; }
+    .stButton > button { 
+        border-radius: 12px; 
+        font-weight: 600; 
+        letter-spacing: 0.5px;
+        transition: all 0.3s ease;
+    }
+    .stButton > button[data-baseweb="button"]:not([kind="primary"]) {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .stButton > button[data-baseweb="button"]:not([kind="primary"]):hover {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        transform: translateY(-2px);
+    }
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        border: none;
+        box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+    }
+    .stButton > button[kind="primary"]:hover {
+        box-shadow: 0 6px 20px rgba(79, 172, 254, 0.5);
+        transform: translateY(-2px);
+    }
+
+    /* Text Areas and Inputs */
+    .stTextArea textarea, .stTextInput input {
+        background: rgba(18, 20, 30, 0.6) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border-radius: 12px !important;
+        color: #fff !important;
+        transition: border 0.3s ease, box-shadow 0.3s ease;
+    }
+    .stTextArea textarea:focus, .stTextInput input:focus {
+        border: 1px solid #4facfe !important;
+        box-shadow: 0 0 0 2px rgba(79, 172, 254, 0.2) !important;
+    }
+
+    /* Headers - Fixed to preserve emoji colors */
+    h1, h2, h3 {
+        color: var(--text-color);
+        letter-spacing: -0.5px;
+    }
 </style>
+
+
 """, unsafe_allow_html=True)
 
 # ── Sample JD for demo ────────────────────────────────────────────────────────
@@ -152,10 +268,11 @@ with st.sidebar:
     st.image("https://api.dicebear.com/7.x/bottts/svg?seed=talentscout&backgroundColor=1e1e2e", width=72)
     st.title("🎯 TalentScout AI")
     st.caption("AI-Powered Talent Scouting Agent")
+    st.markdown("[![GitHub Profile](https://img.shields.io/badge/GitHub-Padmini--Matam-181717?style=flat-square&logo=github)](https://github.com/Padmini-Matam?tab=repositories)")
     st.divider()
 
     # Navigation
-    pages = {"🏠 Job Description": "home", "📊 Shortlist": "shortlist", "📥 Export": "export"}
+    pages = {"💼 Job Description": "home", "📊 Shortlist": "shortlist", "📥 Export": "export"}
     for label, page_id in pages.items():
         is_active = st.session_state.page == page_id
         if st.button(label, use_container_width=True, type="primary" if is_active else "secondary"):
@@ -164,6 +281,7 @@ with st.sidebar:
 
     st.divider()
     st.subheader("⚙️ Settings")
+    
     st.session_state.api_provider = st.selectbox(
         "LLM Provider",
         ["groq", "claude", "openai", "fallback"],
@@ -263,7 +381,7 @@ if st.session_state.page == "home":
 
             st.markdown("**Required Skills:**")
             skills_html = " ".join(
-                f"<span style='background:#1e3a5f;padding:2px 8px;border-radius:12px;font-size:0.8rem;margin:2px;display:inline-block'>{s}</span>"
+                f"<span class='skill-badge-req'>{s}</span>"
                 for s in jd.get("required_skills", [])
             )
             st.markdown(skills_html, unsafe_allow_html=True)
@@ -271,7 +389,7 @@ if st.session_state.page == "home":
             if jd.get("preferred_skills"):
                 st.markdown("**Preferred Skills:**")
                 pref_html = " ".join(
-                    f"<span style='background:#2a2a1e;padding:2px 8px;border-radius:12px;font-size:0.8rem;margin:2px;display:inline-block'>{s}</span>"
+                    f"<span class='skill-badge-pref'>{s}</span>"
                     for s in jd.get("preferred_skills", [])
                 )
                 st.markdown(pref_html, unsafe_allow_html=True)
@@ -367,7 +485,7 @@ elif st.session_state.page == "shortlist":
                     st.markdown(f"**Bio:** *{candidate['bio']}*")
 
                     skills_html = " ".join(
-                        f"<span style='background:#1e3a5f;padding:2px 8px;border-radius:10px;font-size:0.78rem;margin:2px;display:inline-block'>{s}</span>"
+                        f"<span class='skill-badge-req'>{s}</span>"
                         for s in candidate["skills"]
                     )
                     st.markdown(skills_html, unsafe_allow_html=True)

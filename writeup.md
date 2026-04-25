@@ -13,8 +13,34 @@ We prioritized **explainability** — every candidate score comes with a clear h
 ## 2. Architecture
 The application is built using Streamlit for a fast, responsive UI, while the backend leverages a modular agent architecture.
 
-![Architecture Diagram](C:\Users\Matam Padmini\.gemini\antigravity\brain\325efdcb-9658-413c-afdf-6635782d99cf\talent_scout_demo_1777106164251.webp)
-*(End-to-End Flow Demo)*
+```text
+JD Text Input
+     │
+     ▼
+┌─────────────┐
+│  JD Parser  │  ← Claude / OpenAI / Fallback
+│ (jd_parser) │  → Extracts: skills, seniority, exp, domain
+└──────┬──────┘
+       │ parsed_jd
+       ▼
+┌─────────────┐
+│   Matcher   │  ← sentence-transformers + skill overlap
+│ (matcher)   │  → match_score (0-100) per candidate
+└──────┬──────┘
+       │ top N candidates
+       ▼
+┌─────────────┐
+│  Outreach   │  ← Claude generates recruiter msg
+│  Simulator  │  ← Claude plays candidate persona
+│ (outreach)  │  → 3-turn conversation + interest_score
+└──────┬──────┘
+       │ candidates with scores
+       ▼
+┌─────────────┐
+│   Ranker    │  combined = 0.6×match + 0.4×interest
+│  (ranker)   │  → Ranked table, tiers, CSV export
+└─────────────┘
+```
 
 ### Core Components:
 1. **JD Parser**: Uses **Groq (Llama 3.1)** with JSON mode to ensure the extracted requirements adhere strictly to a predefined schema. It includes a robust rule-based fallback if the API is unavailable.
