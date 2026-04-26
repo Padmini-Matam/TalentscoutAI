@@ -53,7 +53,7 @@ JD Text Input
 4. **Ranker**: A weighted aggregator (`0.6 * Match + 0.4 * Interest`) that assigns intuitive UI tiers (e.g., 🔥 Top Pick, ⭐ Strong Fit) and handles final CSV exports.
 
 ## 3. Trade-offs & Decisions
-- **Groq/Llama 3.1 vs. OpenAI/Claude**: We opted for Groq as the primary LLM provider to ensure the app remains completely free and avoids API quota limits (`429 errors`) common in hackathon settings, while maintaining near-instant generation speeds.
+- **Groq/Llama 3.1 vs. OpenAI/Claude**: We opted for Groq as the primary LLM provider to ensure the app remains completely free and extremely fast. Because the free tier of Groq has a strict 6,000 Tokens Per Minute (TPM) limit that easily triggers `429 Too Many Requests` errors during the outreach loop, we implemented a robust **auto-retry and backoff mechanism** that pauses and resumes seamlessly.
 - **Simulated vs. Real Outreach**: For the hackathon scope, we used a simulated AI candidate persona. In a production environment, the recruiter prompt would be hooked into an email or LinkedIn API, and the response parsing would act asynchronously on real replies.
 - **Deterministic vs. LLM Match Scoring**: We deliberately chose a deterministic formula for the Match Score (augmented by embeddings) rather than asking an LLM to "score the candidate out of 100". This ensures the scoring is cheap, fast, reproducible, and easy to explain to recruiters, avoiding LLM hallucination in candidate ranking.
 

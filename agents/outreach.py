@@ -14,24 +14,33 @@ def _call_llm(system: str, messages: List[Dict], max_tokens: int = 600, json_mod
 
     # Try Groq
     if st.secrets.get("GROQ_API_KEY"):
-        try:
-            import groq
-            client = groq.Groq(api_key=st.secrets.get("GROQ_API_KEY"))
-            oai_messages = [{"role": "system", "content": system}] + messages
+        import groq
+        import time
+        client = groq.Groq(api_key=st.secrets.get("GROQ_API_KEY"))
+        oai_messages = [{"role": "system", "content": system}] + messages
+        
+        kwargs = {
+            "model": "llama-3.1-8b-instant",
+            "max_tokens": max_tokens,
+            "messages": oai_messages,
+        }
+        if json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
             
-            kwargs = {
-                "model": "llama-3.1-8b-instant",
-                "max_tokens": max_tokens,
-                "messages": oai_messages,
-            }
-            if json_mode:
-                kwargs["response_format"] = {"type": "json_object"}
-                
-            response = client.chat.completions.create(**kwargs)
-            return response.choices[0].message.content.strip()
-        except Exception as e:
-            st.warning(f"Groq API call failed: {e}")
-            pass
+        for attempt in range(3):
+            try:
+                response = client.chat.completions.create(**kwargs)
+                return response.choices[0].message.content.strip()
+            except Exception as e:
+                if "429" in str(e) and attempt < 2:
+                    import re
+                    m = re.search(r"try again in ([0-9.]+)s", str(e))
+                    wait_time = float(m.group(1)) + 0.5 if m else 6.0
+                    time.sleep(wait_time)
+                    continue
+                else:
+                    st.warning(f"Groq API call failed: {e}")
+                    break
 
     # Try Anthropic
     if st.secrets.get("ANTHROPIC_API_KEY"):

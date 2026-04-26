@@ -70,33 +70,45 @@ Return this exact JSON structure:
 
 def parse_jd_with_groq(jd_text: str) -> dict:
     import groq
+    import time
     client = groq.Groq(api_key=st.secrets.get("GROQ_API_KEY", ""))
-    response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
-        messages=[
-            {"role": "system", "content": "You are a precise JD parser. Return only valid JSON, no markdown."},
-            {"role": "user", "content": f"""Parse this Job Description into structured JSON.
-
-Job Description:
-{jd_text}
-
-Return this exact JSON structure:
-{{
-  "role_title": "string",
-  "seniority": "Junior/Mid/Senior/Lead/Principal",
-  "required_skills": ["list of must-have skills"],
-  "preferred_skills": ["list of nice-to-have skills"],
-  "min_experience_years": number,
-  "max_experience_years": number or null,
-  "key_responsibilities": ["list of 3-5 main responsibilities"],
-  "domain": "string",
-  "team_size": "string or null",
-  "remote_policy": "Remote/Hybrid/On-site/Not specified"
-}}"""}
-        ],
-        response_format={"type": "json_object"}
-    )
-    return json.loads(response.choices[0].message.content)
+    
+    for attempt in range(3):
+        try:
+            response = client.chat.completions.create(
+                model="llama-3.1-8b-instant",
+                messages=[
+                    {"role": "system", "content": "You are a precise JD parser. Return only valid JSON, no markdown."},
+                    {"role": "user", "content": f"""Parse this Job Description into structured JSON.
+        
+        Job Description:
+        {jd_text}
+        
+        Return this exact JSON structure:
+        {{
+          "role_title": "string",
+          "seniority": "Junior/Mid/Senior/Lead/Principal",
+          "required_skills": ["list of must-have skills"],
+          "preferred_skills": ["list of nice-to-have skills"],
+          "min_experience_years": number,
+          "max_experience_years": number or null,
+          "key_responsibilities": ["list of 3-5 main responsibilities"],
+          "domain": "string",
+          "team_size": "string or null",
+          "remote_policy": "Remote/Hybrid/On-site/Not specified"
+        }}"""}
+                ],
+                response_format={"type": "json_object"}
+            )
+            return json.loads(response.choices[0].message.content)
+        except Exception as e:
+            if "429" in str(e) and attempt < 2:
+                import re
+                m = re.search(r"try again in ([0-9.]+)s", str(e))
+                wait_time = float(m.group(1)) + 0.5 if m else 6.0
+                time.sleep(wait_time)
+                continue
+            raise e
 
 
 def parse_jd_fallback(jd_text: str) -> dict:
