@@ -20,7 +20,7 @@ JD Text Input
      │
      ▼
 ┌─────────────┐
-│  JD Parser  │  ← Groq / Claude / OpenAI / Fallback rule-based
+│  JD Parser  │  ← Claude / OpenAI / Fallback rule-based
 │ (jd_parser) │  → Extracts: skills, seniority, exp, domain
 └──────┬──────┘
        │ parsed_jd
