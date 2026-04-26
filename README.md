@@ -1,5 +1,7 @@
 # 🎯 TalentScout AI — Catalyst Hackathon
 
+🚀 **Live Demo:** [Play with TalentScout AI Here!](https://talentscoutai-afvn48jb9jjyr6mlojxmwn.streamlit.app/)
+
 An **AI Talent Scouting & Engagement Agent** that parses a Job Description, discovers and scores candidates, simulates personalized outreach conversations, and outputs a ranked shortlist with explainable scores.
 
 ---
