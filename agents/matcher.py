@@ -41,6 +41,21 @@ def compute_skill_overlap(candidate_skills: List[str], required_skills: List[str
 
 def compute_experience_fit(candidate_years: int, min_exp: int, max_exp) -> float:
     """Compute experience fit score."""
+    try:
+        candidate_years = int(candidate_years) if candidate_years is not None else 0
+    except (ValueError, TypeError):
+        candidate_years = 0
+        
+    try:
+        min_exp = int(min_exp) if min_exp is not None else 0
+    except (ValueError, TypeError):
+        min_exp = 0
+        
+    try:
+        max_exp = int(max_exp) if max_exp is not None else None
+    except (ValueError, TypeError):
+        max_exp = None
+
     if candidate_years >= min_exp:
         if max_exp is None or candidate_years <= max_exp:
             return 100.0
