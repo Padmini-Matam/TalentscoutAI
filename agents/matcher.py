@@ -163,18 +163,22 @@ def generate_match_reason(candidate: Dict, jd: Dict, skill_score: float, exp_sco
     return " · ".join(reasons) if reasons else "Moderate profile match"
 
 
-def score_candidates(jd: Dict, use_semantic: bool = True) -> List[Dict]:
+def score_candidates(jd: Dict, use_semantic: bool = True, extra_candidates: List[Dict] = None) -> List[Dict]:
     """
     Score all candidates against a parsed JD.
     
     Args:
         jd: Parsed JD dict from jd_parser
         use_semantic: Whether to use semantic embeddings
+        extra_candidates: Optional list of additional candidates (e.g. from uploaded resumes)
     
     Returns:
         List of candidates with match scores, sorted descending
     """
     candidates = load_candidates()
+    if extra_candidates:
+        candidates.extend(extra_candidates)
+        
     scored = []
     
     for candidate in candidates:

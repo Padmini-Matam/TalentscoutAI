@@ -30,7 +30,190 @@ st.set_page_config(
 from agents.jd_parser import parse_jd
 from agents.matcher import score_candidates
 from agents.outreach import run_outreach_simulation
-from agents.ranker import rank_candidates, build_shortlist_dataframe, build_export_dataframe, get_score_distribution
+from agents.ranker import rank_candidates, build_shortlist_dataframe, build_export_dataframe, get_score_distribution, generate_pdf_report, create_radar_chart
+from agents.resume_parser import parse_resume
+from agents.github_importer import import_from_github
+from agents.hitl_chat import chat_as_candidate, chat_as_recruiter
+from agents.bias_audit import run_bias_audit
+import fitz  # PyMuPDF
+import groq
+
+try:
+    groq_client = groq.Groq(api_key=st.secrets.get("GROQ_API_KEY", ""))
+except:
+    groq_client = None
+
+def render_github_import(groq_client, candidates_list):
+    st.markdown("---")
+    st.subheader("Import candidate from GitHub")
+    st.caption("Paste a GitHub username — the AI will generate a candidate profile from their public repos.")
+
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        github_username = st.text_input(
+            "GitHub username",
+            placeholder="e.g. torvalds",
+            label_visibility="collapsed",
+        )
+    with col2:
+        import_clicked = st.button("Import", use_container_width=True)
+
+    if import_clicked and github_username.strip():
+        with st.spinner(f"Fetching @{github_username} from GitHub..."):
+            try:
+                profile = import_from_github(github_username.strip(), groq_client)
+                candidates_list.append(profile)
+                st.success(
+                    f"Profile generated for **{profile.get('name', github_username)}** "
+                    f"({profile.get('title', 'role unknown')}) — added to candidate pool."
+                )
+                with st.expander("View generated profile"):
+                    st.json(profile)
+            except ValueError as e:
+                st.error(str(e))
+            except Exception as e:
+                st.error(f"GitHub import failed: {e}")
+
+def render_radar_chart(ranked_candidates):
+    if not ranked_candidates or len(ranked_candidates) < 2:
+        return
+
+    st.markdown("---")
+    st.subheader("Score comparison — top 3 candidates")
+    st.caption("Radar chart shows how each candidate performs across the 4 scoring dimensions.")
+
+    fig = create_radar_chart(ranked_candidates[:3])
+    st.plotly_chart(fig, use_container_width=True)
+
+def render_hitl_chat(ranked_candidates, parsed_jd, groq_client):
+    st.markdown("---")
+    st.subheader("Chat with a candidate")
+    st.caption("You are the recruiter. Type your messages below — the AI will respond as the candidate.")
+
+    if not ranked_candidates:
+        st.info("Run the scoring pipeline first to see candidates here.")
+        return
+
+    candidate_names = [c.get("name", f"Candidate {i+1}") for i, c in enumerate(ranked_candidates)]
+    selected_name = st.selectbox("Select candidate to chat with", candidate_names)
+    selected_candidate = next(
+        (c for c in ranked_candidates if c.get("name") == selected_name),
+        ranked_candidates[0],
+    )
+
+    mode = st.radio(
+        "Your role",
+        ["I am the recruiter (AI plays candidate)", "I am the candidate (AI plays recruiter)"],
+        horizontal=True,
+    )
+
+    chat_key = f"chat_history_{selected_name}"
+    if chat_key not in st.session_state:
+        st.session_state[chat_key] = []
+
+    for msg in st.session_state[chat_key]:
+        with st.chat_message(msg["role"]):
+            st.write(msg["content"])
+
+    if st.button("Clear conversation", key=f"clear_{selected_name}"):
+        st.session_state[chat_key] = []
+        st.rerun()
+
+    if prompt := st.chat_input("Type your message..."):
+        with st.chat_message("user"):
+            st.write(prompt)
+        st.session_state[chat_key].append({"role": "user", "content": prompt})
+
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking..."):
+                if "recruiter" in mode:
+                    reply = chat_as_candidate(
+                        user_message=prompt,
+                        conversation_history=st.session_state[chat_key][:-1],
+                        candidate=selected_candidate,
+                        parsed_jd=parsed_jd,
+                        groq_client=groq_client,
+                    )
+                else:
+                    reply = chat_as_recruiter(
+                        user_message=prompt,
+                        conversation_history=st.session_state[chat_key][:-1],
+                        parsed_jd=parsed_jd,
+                        groq_client=groq_client,
+                    )
+            st.write(reply)
+
+        st.session_state[chat_key].append({"role": "assistant", "content": reply})
+
+def render_bias_audit(ranked_candidates):
+    st.header("Fairness audit")
+    st.caption(
+        "This module checks for potential scoring disparities across "
+        "gender-proxy (inferred from first name) and location tier. "
+        "Results are heuristic — use them to prompt review, not as definitive verdicts."
+    )
+
+    if not ranked_candidates:
+        st.info("Run the scoring pipeline first to generate a shortlist.")
+        return
+
+    audit = run_bias_audit(ranked_candidates)
+
+    if audit["flags"]:
+        st.warning(f"⚠️  {audit['summary']}")
+    else:
+        st.success(f"✅  {audit['summary']}")
+
+    if audit["flags"]:
+        st.markdown("**Flagged issues**")
+        for flag in audit["flags"]:
+            st.markdown(f"- {flag}")
+
+    st.markdown("---")
+
+    st.subheader("Score distribution by gender proxy")
+    st.caption("Based on first-name heuristics only. 'Unknown' = name not in reference list.")
+
+    gender_data = audit["gender_audit"]
+    if gender_data:
+        cols = st.columns(len(gender_data))
+        for col, (group, stats) in zip(cols, gender_data.items()):
+            with col:
+                label = {"M": "Male-proxy names", "F": "Female-proxy names", "Unknown": "Unknown"}.get(group, group)
+                st.metric(label=label, value=f"{stats['avg_score']:.1f} avg", delta=f"{stats['count']} candidates")
+
+    st.markdown("---")
+    st.subheader("Score distribution by location tier")
+    st.caption("Tier 1 = major tech hubs (Bangalore, Mumbai, London, etc.).")
+
+    location_data = audit["location_audit"]
+    if location_data:
+        cols = st.columns(len(location_data))
+        for col, (group, stats) in zip(cols, location_data.items()):
+            with col:
+                st.metric(label=group, value=f"{stats['avg_score']:.1f} avg", delta=f"{stats['count']} candidates")
+
+    st.markdown("---")
+    st.subheader("Per-candidate breakdown")
+
+    import pandas as pd
+    from agents.bias_audit import infer_gender_proxy, infer_location_tier
+
+    rows = []
+    for i, c in enumerate(ranked_candidates):
+        rows.append({
+            "Rank": i + 1,
+            "Name": c.get("name", ""),
+            "Location": c.get("location", ""),
+            "Gender proxy": infer_gender_proxy(c.get("name", "")),
+            "Location tier": infer_location_tier(c.get("location", "")),
+            "Match score": round(c.get("match_score", 0), 1),
+            "Interest score": round(c.get("interest_score", 0), 1),
+            "Combined score": round(c.get("combined_score", c.get("match_score", 0)), 1),
+        })
+
+    df = pd.DataFrame(rows)
+    st.dataframe(df, use_container_width=True, hide_index=True)
 
 # ── Custom CSS ────────────────────────────────────────────────────────────────
 st.markdown("""
@@ -256,6 +439,7 @@ def init_state():
         "api_provider": "groq",
         "top_n": 10,
         "run_semantic": True,
+        "extra_candidates": [],
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -271,7 +455,7 @@ with st.sidebar:
     st.divider()
 
     # Navigation
-    pages = {"💼 Job Description": "home", "📊 Shortlist": "shortlist", "📥 Export": "export"}
+    pages = {"💼 Job Description": "home", "📊 Shortlist": "shortlist", "📥 Export": "export", "⚖️ Fairness Audit": "audit"}
     for label, page_id in pages.items():
         is_active = st.session_state.page == page_id
         if st.button(label, use_container_width=True, type="primary" if is_active else "secondary"):
@@ -339,7 +523,7 @@ if st.session_state.page == "home":
 
                     # Step 2: Score candidates
                     with st.spinner("⚡ Scoring candidates..."):
-                        scored = score_candidates(parsed, use_semantic=st.session_state.run_semantic)
+                        scored = score_candidates(parsed, use_semantic=st.session_state.run_semantic, extra_candidates=st.session_state.extra_candidates)
                         st.session_state.scored_candidates = scored
                         st.session_state.outreach_done = False
                         st.session_state.ranked_candidates = None
@@ -401,9 +585,37 @@ if st.session_state.page == "home":
             st.info("👈 Paste a JD and click 'Find Candidates' to see the parsed summary here.")
             st.markdown("**What happens:**")
             st.markdown("1. 🧠 LLM parses the JD into structured requirements")
-            st.markdown("2. ⚡ 25 candidates are scored on skill, experience & seniority")
+            st.markdown("2. ⚡ Candidates are scored on skill, experience & seniority")
             st.markdown("3. 💬 Outreach conversations are simulated with each candidate")
             st.markdown("4. 📊 Final ranked shortlist is generated")
+            
+        st.divider()
+        st.subheader("📄 Upload Resumes (Optional)")
+        st.markdown("Upload candidate PDFs to parse and include them in the scoring.")
+        uploaded_resumes = st.file_uploader("Upload PDF Resumes", type=["pdf"], accept_multiple_files=True)
+        if uploaded_resumes:
+            if st.button("Parse Uploaded Resumes"):
+                with st.spinner("Parsing resumes..."):
+                    new_candidates = []
+                    for file in uploaded_resumes:
+                        try:
+                            # Extract text using PyMuPDF
+                            doc = fitz.open(stream=file.read(), filetype="pdf")
+                            text = ""
+                            for page in doc:
+                                text += page.get_text()
+                            
+                            if text.strip():
+                                parsed_candidate = parse_resume(text, st.session_state.api_provider)
+                                new_candidates.append(parsed_candidate)
+                        except Exception as e:
+                            st.error(f"Error parsing {file.name}: {e}")
+                    
+                    if new_candidates:
+                        st.session_state.extra_candidates.extend(new_candidates)
+                        st.success(f"✅ Successfully parsed {len(new_candidates)} resume(s)! They will be included in the next search.")
+        
+        render_github_import(groq_client, st.session_state.extra_candidates)
 
     # Quick preview table (after scoring, before outreach)
     if st.session_state.scored_candidates and not st.session_state.outreach_done:
@@ -448,6 +660,9 @@ elif st.session_state.page == "shortlist":
         m3.metric("⭐ Strong Fits", stats.get("strong_fits", 0))
         m4.metric("Avg Match Score", f"{stats.get('avg_match', 0)}")
         m5.metric("Avg Combined Score", f"{stats.get('avg_combined', 0)}")
+        st.divider()
+        
+        render_radar_chart(ranked)
         st.divider()
 
         # Filters
@@ -539,6 +754,8 @@ elif st.session_state.page == "shortlist":
                                 unsafe_allow_html=True,
                             )
 
+        render_hitl_chat(ranked, jd, groq_client)
+
         st.divider()
         if st.button("📥 Go to Export →", type="primary"):
             st.session_state.page = "export"
@@ -597,6 +814,18 @@ elif st.session_state.page == "export":
                     mime="text/csv",
                     use_container_width=True,
                 )
+                
+            # PDF Report Export
+            st.markdown("<br>", unsafe_allow_html=True)
+            pdf_bytes = generate_pdf_report(ranked, jd.get('role_title', 'Role'))
+            st.download_button(
+                label="📄 Download PDF Report",
+                data=pdf_bytes,
+                file_name=f"shortlist_report_{jd.get('role_title', 'role').replace(' ', '_').lower()}.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+                type="secondary"
+            )
 
         with col3:
             # JSON export
@@ -625,3 +854,9 @@ elif st.session_state.page == "export":
                         role_label = "🤖 Recruiter" if msg["role"] == "user" else f"👤 {msg.get('speaker', c['name'])}"
                         st.markdown(f"**{role_label}:** {msg['content']}")
                         st.markdown("---")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# PAGE 4 — AUDIT
+# ══════════════════════════════════════════════════════════════════════════════
+elif st.session_state.page == "audit":
+    render_bias_audit(st.session_state.ranked_candidates)

@@ -164,3 +164,124 @@ def get_score_distribution(ranked_candidates: List[Dict]) -> Dict:
         "avg_combined": round(sum(combined_scores) / len(combined_scores), 1),
         "highest_score": max(combined_scores),
     }
+
+def generate_pdf_report(ranked_candidates: List[Dict], role_title: str) -> bytes:
+    """Generate a PDF shortlist report using reportlab."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib import colors
+    import io
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30)
+    elements = []
+    
+    styles = getSampleStyleSheet()
+    title_style = styles['Heading1']
+    title_style.alignment = 1  # Center
+    
+    h2_style = styles['Heading2']
+    h3_style = styles['Heading3']
+    normal_style = styles['Normal']
+    
+    elements.append(Paragraph(f"Candidate Shortlist: {role_title}", title_style))
+    elements.append(Spacer(1, 20))
+    
+    for c in ranked_candidates:
+        elements.append(Paragraph(f"#{c['rank']} - {c['name']} ({c['tier']})", h2_style))
+        elements.append(Paragraph(f"<b>Title:</b> {c['title']} | <b>Exp:</b> {c['years_experience']} yrs | <b>Location:</b> {c['location']}", normal_style))
+        elements.append(Paragraph(f"<b>Combined Score:</b> {c['combined_score']} | <b>Match:</b> {c['match_score']} | <b>Interest:</b> {c['interest_score']}", normal_style))
+        elements.append(Spacer(1, 5))
+        
+        elements.append(Paragraph(f"<b>Top Skills:</b> {', '.join(c['skills'][:6])}", normal_style))
+        elements.append(Paragraph(f"<b>Match Reason:</b> {c['match_reason']}", normal_style))
+        
+        interest_meta = c.get('interest_meta', {})
+        if interest_meta:
+            elements.append(Paragraph(f"<b>Interest Summary:</b> {interest_meta.get('summary', '')}", normal_style))
+            
+        elements.append(Spacer(1, 10))
+        
+        # Transcript
+        if c.get("conversation"):
+            elements.append(Paragraph("<b>Simulated Outreach Transcript:</b>", h3_style))
+            for msg in c["conversation"]:
+                role_label = "Recruiter" if msg["role"] == "user" else c["name"]
+                elements.append(Paragraph(f"<b>{role_label}:</b> {msg['content']}", normal_style))
+                elements.append(Spacer(1, 3))
+                
+        elements.append(Spacer(1, 20))
+        
+    doc.build(elements)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+    
+    return pdf_bytes
+
+import plotly.graph_objects as go
+
+def create_radar_chart(ranked_candidates: list) -> go.Figure:
+    """
+    Takes the top 3 candidates from your ranked list and returns
+    a Plotly radar chart comparing their 4 scoring dimensions.
+    """
+    top3 = ranked_candidates[:3]
+    categories = ["Skills", "Experience", "Seniority", "Semantic Fit", "Skills"]  # repeat first to close shape
+
+    colors = ["#7F77DD", "#1D9E75", "#D85A30"]  # purple, teal, coral
+
+    fig = go.Figure()
+
+    for i, candidate in enumerate(top3):
+        values = [
+            candidate.get("skill_score", 0),
+            candidate.get("experience_score", 0),
+            candidate.get("seniority_score", 0),
+            candidate.get("semantic_score", 0),
+            candidate.get("skill_score", 0),  # close the polygon
+        ]
+        fig.add_trace(go.Scatterpolar(
+            r=values,
+            theta=categories,
+            fill="toself",
+            name=candidate.get("name", f"Candidate {i+1}"),
+            line=dict(color=colors[i], width=2),
+            fillcolor=colors[i],
+            opacity=0.25,
+        ))
+
+    fig.update_layout(
+        polar=dict(
+            radialaxis=dict(
+                visible=True,
+                range=[0, 100],
+                tickfont=dict(size=10),
+                gridcolor="rgba(128,128,128,0.2)",
+            ),
+            angularaxis=dict(
+                tickfont=dict(size=12),
+                gridcolor="rgba(128,128,128,0.2)",
+            ),
+            bgcolor="rgba(0,0,0,0)",
+        ),
+        showlegend=True,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=-0.2,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=12),
+        ),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(t=40, b=60, l=60, r=60),
+        title=dict(
+            text="Top 3 Candidates — Score Breakdown",
+            x=0.5,
+            font=dict(size=14),
+        ),
+    )
+
+    return fig
