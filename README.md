@@ -8,10 +8,13 @@ An **AI Talent Scouting & Engagement Agent** that parses a Job Description, disc
 
 ## What It Does
 
-1. **Parse JD** — LLM extracts structured requirements (required skills, experience, seniority, domain) from raw job description text
-2. **Score Candidates** — Multi-factor scoring: skill overlap, experience fit, seniority alignment, and semantic embedding similarity
-3. **Simulate Outreach** — AI-to-AI conversation: recruiter agent sends personalized message, candidate persona responds based on their profile, 3-turn dialogue assesses interest
-4. **Rank Shortlist** — Combined Score (60% match + 40% interest) with tier labels, explainability, and confidence flags
+1. **Parse JD** — LLM extracts structured requirements (required skills, experience, seniority, domain) from raw job description text.
+2. **Sourcing & Import** — Import profiles instantly from GitHub usernames, or upload PDF Resumes for automatic LLM-based parsing.
+3. **Score Candidates** — Multi-factor scoring (skill overlap, experience, seniority) combined with Semantic Similarity (sentence-transformers). Visualized with interactive **Radar Charts**.
+4. **Simulate Outreach** — AI-to-AI conversation: recruiter agent sends personalized message, candidate persona responds based on their profile, 3-turn dialogue assesses interest.
+5. **Human-in-the-Loop (HITL)** — Step in as the recruiter to dynamically chat with candidate personas live.
+6. **Fairness Audit** — Responsible AI module that scans the final shortlist for geographic or gender-proxy biases.
+7. **Rank & Export** — Generates a final combined score and exports a beautiful PDF Shortlist Report.
 
 ---
 
@@ -55,7 +58,8 @@ JD Text Input
 | LLM | Groq Llama 3 (`llama-3.1-8b-instant`) (primary) / Claude / OpenAI |
 | Embeddings | sentence-transformers (all-MiniLM-L6-v2) |
 | UI | Streamlit |
-| Data | Mock candidates.json (25 profiles) |
+| Data | Mock candidates.json + Live GitHub API Import + PDF Resumes |
+| Visualization & Export | Plotly (Radar Charts) & ReportLab (PDFs) |
 | Deploy | Streamlit Community Cloud |
 
 ---
