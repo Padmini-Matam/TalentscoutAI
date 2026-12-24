@@ -9,3 +9,5 @@ venv/
 
 # Streamlit secrets (NEVER COMMIT THIS)
 .streamlit/secrets.toml
+
+resume_text.txt
